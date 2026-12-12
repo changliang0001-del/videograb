@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VideoGrab Lite · 视频下载</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VG下载器">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--card2:#1e222b;--line:#2a2f3a;--text:#e8eaf0;
+    --muted:#8b93a3;--accent:#4f8cff;--ok:#34c77b;--err:#ff5f6b}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC",sans-serif;
+    font-size:15px;line-height:1.6}
+  .wrap{max-width:680px;margin:0 auto;padding:16px 14px calc(40px + env(safe-area-inset-bottom))}
+  header{display:flex;align-items:center;gap:10px;padding:6px 2px 14px}
+  header .logo{font-size:22px}
+  header h1{font-size:19px;margin:0}
+  header .sub{color:var(--muted);font-size:12px;margin-left:auto;text-align:right}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+  .row{display:flex;gap:8px}
+  input[type=text]{flex:1;min-width:0;background:var(--card2);color:var(--text);border:1px solid var(--line);
+    border-radius:10px;padding:12px;font-size:15px;outline:none}
+  input[type=text]:focus{border-color:var(--accent)}
+  button{border:none;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:600;
+    background:var(--accent);color:#fff;cursor:pointer;white-space:nowrap}
+  button:active{transform:scale(.97)}
+  button.sec{background:var(--card2);color:var(--text);border:1px solid var(--line);font-weight:500}
+  button.small{padding:8px 13px;font-size:13px}
+  button:disabled{opacity:.5}
+  .hint{color:var(--muted);font-size:12.5px;margin-top:10px}
+  .ptitle{font-weight:600;margin:12px 0 10px;word-break:break-all;font-size:14px}
+  .cand{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;
+    background:var(--card2);margin-bottom:8px;flex-wrap:wrap}
+  .badge{font-size:11px;padding:2px 8px;border-radius:6px;background:#2b3550;color:#9db8ff;white-space:nowrap}
+  .badge.dy{background:#3d3722;color:#e8c872}
+  .cand .u{flex:1;min-width:110px;font-size:11.5px;color:var(--muted);word-break:break-all;
+    max-height:32px;overflow:hidden}
+  .empty{color:var(--muted);text-align:center;padding:16px 0;font-size:13px;line-height:1.9}
+  .toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:#262c3a;color:#fff;padding:10px 20px;border-radius:99px;font-size:13px;opacity:0;
+    transition:opacity .3s;pointer-events:none;max-width:86vw}
+  .toast.show{opacity:1}
+  footer{color:var(--muted);font-size:11.5px;text-align:center;margin-top:6px;line-height:1.9}
+  @media (max-width:480px){.row{flex-direction:column}.row button{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="logo">🎬</span>
+    <h1>VideoGrab Lite</h1>
+    <div class="sub">免服务器版</div>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <input type="text" id="url" placeholder="粘贴视频链接或整段分享文案" autocapitalize="off" autocorrect="off">
+      <button id="btn">解析</button>
+    </div>
+    <div class="hint">抖音·稳 | 快手/其他网站·看中转运气 | 复杂合并请用电脑版</div>
+    <div id="results" style="display:none">
+      <div class="ptitle" id="ptitle"></div>
+      <div id="list"></div>
+    </div>
+  </div>
+
+  <footer>
+    解析在手机上原地完成,不经任何自有服务器<br>
+    iPhone 下载:点"直连下载"→ 长按视频 → 存储到照片/文件
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
+
+function extractURL(raw){
+  const m = raw.trim().match(/https?:\/\/[^\s"'<>【】《》]+/);
+  const u = m ? m[0].replace(/[\s.,;:!?、。,;:!?)】》"'']+$/,'') : raw.trim();
+  return u;
+}
+const dyDomain = u => /douyin\.com|iesdouyin\.com|tiktok\.com/i.test(u);
+const kwDomain = u => /kuaishou\.com|chenzhongtech\.com|gifshow\.com/i.test(u);
+
+const RELAYS = [
+  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+];
+
+async function fetchTimeout(url, ms){
+  const c = new AbortController();
+  const t = setTimeout(()=>c.abort(), ms);
+  try{ return await fetch(url, {signal:c.signal}) } finally{ clearTimeout(t) }
+}
+
+function classify(u){
+  let p = u.split('#')[0].split('?')[0].toLowerCase();
+  for(const e of ['.m3u8','.mpd','.mp4','.flv']) if(p.endsWith(e)) return e.slice(1);
+  return '';
+}
+function qHint(u){
+  const l = u.toLowerCase();
+  if(l.includes('ultra')) return '超清';
+  if(l.includes('high')) return '高清';
+  if(l.includes('video-def')||l.includes('medium')) return '标清';
+  return '';
+}
+function candKey(c){
+  let p = c.url.split('#')[0].split('?')[0].replace(/^https?:\/\//,'');
+  const i = p.indexOf('/'); p = i>=0 ? p.slice(i) : '/';
+  return c.kind + '|' + p;
+}
+
+async function analyze(){
+  const raw = $('url').value.trim();
+  if(!raw){ toast('先粘贴链接'); return; }
+  const u = extractURL(raw);
+  if(!/^https?:\/\//.test(u)){ toast('没认出网址,检查粘贴内容'); return; }
+  $('url').value = u;
+  $('btn').disabled = true; $('btn').textContent = '解析中…';
+  $('results').style.display = 'none';
+  try{
+    if(dyDomain(u)) await parseDouyin(u);
+    else await parseGeneric(u);
+  }catch(e){
+    toast('解析失败: ' + (e.message || e));
+  }finally{
+    $('btn').disabled = false; $('btn').textContent = '解析';
+  }
+}
+
+async function parseDouyin(u){
+  // 多接口轮询:免费第三方接口会波动,一家挂了自动换下家
+  const providers = [
+    async () => {
+      const r = await fetchTimeout('https://api.xingzhige.com/API/douyin/?url=' + encodeURIComponent(u), 15000);
+      const d = await r.json();
+      if (d.code !== 0) throw new Error(d.msg || '接口报错');
+      const it = d.data.item, au = d.data.author || {};
+      const cs = [];
+      if(it.ury) cs.push({url:it.ury, kind:'mp4', label:'无水印·高码率 ' + (it.quality||'')});
+      if(it.url) cs.push({url:it.url, kind:'mp4', label:'无水印·标准 ' + (it.quality||'')});
+      return {title:((au.name?au.name+':':'')+(it.title||'抖音视频')).trim(), cs};
+    },
+    async () => {
+      const r = await fetchTimeout('https://tikwm.com/api/?url=' + encodeURIComponent(u), 15000);
+      const d = await r.json();
+      if (d.code !== 0) throw new Error(d.msg || '接口报错');
+      const it = d.data || {};
+      const cs = [];
+      if(it.hdplay) cs.push({url:it.hdplay, kind:'mp4', label:'无水印·高清'});
+      if(it.play) cs.push({url:it.play, kind:'mp4', label:'无水印·标准'});
+      return {title:(it.title||'抖音视频').trim(), cs};
+    }
+  ];
+  let lastErr = null;
+  for (const p of providers) {
+    try {
+      const out = await p();
+      if (out.cs.length) { render(out.title, out.cs, true); return; }
+      lastErr = new Error('接口没返回地址');
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('所有抖音接口都失败了');
+}
+
+async function parseGeneric(u){
+  let html = null;
+  for(const relay of RELAYS){
+    try{
+      const r = await fetchTimeout(relay(u), 14000);
+      if(r.ok){
+        const t = await r.text();
+        if(t && t.length > 800){ html = t; break; }
+      }
+    }catch(e){}
+  }
+  if(!html) throw new Error('中转通道都堵了,稍后再试(或用电脑版)');
+  const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  let title = tm ? tm[1].trim().slice(0,80) : (kwDomain(u) ? '快手视频' : '解析结果');
+  const s = html.replace(/\\\//g,'/').replace(/\\u002F/gi,'/').replace(/\\u0026/gi,'&');
+  const tokens = s.match(/https?:\/\/[^\s"'<>\\ ]+/g) || [];
+  const vm = s.match(/<(?:video|source)[^>]+src="([^"]+\.(?:mp4|m3u8|flv|mpd)[^"]*)"/gi) || [];
+  const seen = {}; const cs = [];
+  const add = raw => {
+    const k = classify(raw);
+    if(!k) return;
+    const c = {url:raw, kind:k, label:({m3u8:'HLS流(需电脑版合并)',mp4:'MP4直链',mpd:'DASH流',flv:'FLV流'})[k]};
+    const q = qHint(raw); if(q) c.label += '·' + q;
+    const key = candKey(c);
+    if(seen[key]) return; seen[key] = 1;
+    cs.push(c);
+  };
+  vm.forEach(m => { const mm = m.match(/src="([^"]+)"/); if(mm) add(mm[1]); });
+  tokens.forEach(add);
+  render(title, cs, false);
+}
+
+function render(title, cs, isDy){
+  $('results').style.display = '';
+  $('ptitle').textContent = title || '(无标题)';
+  const list = $('list'); list.innerHTML = '';
+  if(!cs.length){
+    list.innerHTML = '<div class="empty">没扫到视频直链<br>' + (kwDomain($('url').value)
+      ? '快手页面可能被中转降级,等几秒再点一次解析'
+      : '该站点可能需要电脑版才能解析') + '</div>';
+    return;
+  }
+  cs.slice(0,8).forEach(c => {
+    const div = document.createElement('div'); div.className = 'cand';
+    const b = document.createElement('span');
+    b.className = 'badge' + (isDy ? ' dy' : '');
+    b.textContent = (isDy ? '抖音 ' : '') + c.label;
+    const u2 = document.createElement('div'); u2.className = 'u'; u2.textContent = c.url;
+    div.appendChild(b); div.appendChild(u2);
+    if(c.kind === 'mp4'){
+      const dl = document.createElement('button'); dl.className = 'small';
+      dl.textContent = '直连下载';
+      dl.onclick = () => window.open(c.url, '_blank');
+      div.appendChild(dl);
+    }
+    const cp = document.createElement('button'); cp.className = 'small sec';
+    cp.textContent = '复制地址';
+    cp.onclick = async () => {
+      try{ await navigator.clipboard.writeText(c.url); toast('已复制'); }
+      catch(e){ prompt('长按复制:', c.url); }
+    };
+    div.appendChild(cp);
+    list.appendChild(div);
+  });
+}
+
+$('btn').onclick = analyze;
+$('url').addEventListener('keydown', e => { if(e.key === 'Enter') analyze(); });
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
