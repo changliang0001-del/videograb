@@ -79,9 +79,9 @@
   </div>
 
   <footer>
-    解析在手机上原地完成,不经任何自有服务器<br>
-    iPhone:长按视频画面 →「存储到照片」直接进相册;不行就点「Safari打开」→ 底部分享↑ → 存储到照片<br>
-    安卓/电脑:点「⬇ 下载」直接保存文件
+    iPhone 存相册:按住视频画面1秒 →「存储到照片」;或点蓝色按钮→Safari里点底部分享↑→存储到照片<br>
+    安卓/电脑:点「⬇ 下载」直接保存<br>
+    <span id="ver">v7</span> · 解析在手机原地完成,不经任何服务器
   </footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -234,7 +234,7 @@ function render(title, cs, isDy){
       vd.src = c.url;
       div.appendChild(vd);
       const tip = document.createElement('div'); tip.className = 'vtip';
-      tip.textContent = IS_IOS ? '🍎 长按上面视频画面 →「存储到照片」→ 直接进相册'
+      tip.textContent = IS_IOS ? '🍎 保相册:在视频画面上按住1秒(别按按钮) → 弹出菜单点「存储到照片」'
                                : '点画面可预览,保存用下面的按钮';
       div.appendChild(tip);
     }
@@ -244,16 +244,22 @@ function render(title, cs, isDy){
     const u2 = document.createElement('div'); u2.className = 'u'; u2.textContent = c.url;
     div.appendChild(b); div.appendChild(u2);
     if(c.kind === 'mp4'){
-      const dl = document.createElement('a');
-      dl.className = 'dlbtn'; dl.href = c.url;
-      dl.setAttribute('download', 'videograb.mp4');
-      dl.textContent = '⬇ 下载';
-      div.appendChild(dl);
       if(IS_IOS){
         const sf = document.createElement('a');
-        sf.className = 'dlbtn alt'; sf.href = c.url; sf.target = '_blank';
-        sf.textContent = 'Safari打开';
+        sf.className = 'dlbtn'; sf.href = c.url; sf.target = '_blank';
+        sf.textContent = 'Safari里存到相册';
         div.appendChild(sf);
+        const dl = document.createElement('a');
+        dl.className = 'dlbtn alt'; dl.href = c.url;
+        dl.setAttribute('download', 'videograb.mp4');
+        dl.textContent = '⬇ 下到文件App';
+        div.appendChild(dl);
+      } else {
+        const dl = document.createElement('a');
+        dl.className = 'dlbtn'; dl.href = c.url;
+        dl.setAttribute('download', 'videograb.mp4');
+        dl.textContent = '⬇ 下载';
+        div.appendChild(dl);
       }
     }
     const cp = document.createElement('button'); cp.className = 'small sec';
