@@ -37,6 +37,9 @@
   button.small{padding:8px 13px;font-size:13px}
   a.dlbtn{display:inline-block;text-decoration:none;padding:8px 13px;font-size:13px;
     font-weight:600;border-radius:10px;background:var(--accent);color:#fff;white-space:nowrap}
+  a.dlbtn.alt{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .cand video{width:100%;flex-basis:100%;border-radius:10px;background:#000;max-height:58vh;object-fit:contain}
+  .vtip{flex-basis:100%;font-size:12px;color:var(--muted);margin:4px 0 2px}
   button:disabled{opacity:.5}
   .hint{color:var(--muted);font-size:12.5px;margin-top:10px}
   .ptitle{font-weight:600;margin:12px 0 10px;word-break:break-all;font-size:14px}
@@ -77,8 +80,8 @@
 
   <footer>
     解析在手机上原地完成,不经任何自有服务器<br>
-    iPhone保存到相册:长按「⬇下载」→ 下载链接文件 → 打开文件App长按该视频 → 共享 → 存储视频<br>
-    点一下「⬇下载」可先播放预览;安卓直接点播放器里的下载图标
+    iPhone:长按视频画面 →「存储到照片」直接进相册;不行就点「Safari打开」→ 底部分享↑ → 存储到照片<br>
+    安卓/电脑:点「⬇ 下载」直接保存文件
   </footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -95,6 +98,8 @@ function extractURL(raw){
 }
 const dyDomain = u => /douyin\.com|iesdouyin\.com|tiktok\.com/i.test(u);
 const kwDomain = u => /kuaishou\.com|chenzhongtech\.com|gifshow\.com/i.test(u);
+const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const RELAYS = [
   u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
@@ -222,6 +227,17 @@ function render(title, cs, isDy){
   }
   cs.slice(0,8).forEach(c => {
     const div = document.createElement('div'); div.className = 'cand';
+    if(c.kind === 'mp4'){
+      const vd = document.createElement('video');
+      vd.controls = true; vd.playsInline = true; vd.preload = 'metadata';
+      vd.setAttribute('playsinline',''); vd.setAttribute('webkit-playsinline','');
+      vd.src = c.url;
+      div.appendChild(vd);
+      const tip = document.createElement('div'); tip.className = 'vtip';
+      tip.textContent = IS_IOS ? '🍎 长按上面视频画面 →「存储到照片」→ 直接进相册'
+                               : '点画面可预览,保存用下面的按钮';
+      div.appendChild(tip);
+    }
     const b = document.createElement('span');
     b.className = 'badge' + (isDy ? ' dy' : '');
     b.textContent = (isDy ? '抖音 ' : '') + c.label;
@@ -229,12 +245,16 @@ function render(title, cs, isDy){
     div.appendChild(b); div.appendChild(u2);
     if(c.kind === 'mp4'){
       const dl = document.createElement('a');
-      dl.className = 'dlbtn';
-      dl.href = c.url;
+      dl.className = 'dlbtn'; dl.href = c.url;
       dl.setAttribute('download', 'videograb.mp4');
       dl.textContent = '⬇ 下载';
-      dl.onclick = () => toast('要保存到相册:返回后长按「下载」按钮 → 下载链接文件');
       div.appendChild(dl);
+      if(IS_IOS){
+        const sf = document.createElement('a');
+        sf.className = 'dlbtn alt'; sf.href = c.url; sf.target = '_blank';
+        sf.textContent = 'Safari打开';
+        div.appendChild(sf);
+      }
     }
     const cp = document.createElement('button'); cp.className = 'small sec';
     cp.textContent = '复制地址';
