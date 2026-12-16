@@ -1,4 +1,4 @@
-const CACHE = 'vg-lite-v4';
+const CACHE = 'vg-lite-v5';
 const ASSETS = ['./', 'index.html', 'manifest-v3.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

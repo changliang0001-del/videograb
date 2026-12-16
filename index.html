@@ -35,6 +35,8 @@
   button:active{transform:scale(.97)}
   button.sec{background:var(--card2);color:var(--text);border:1px solid var(--line);font-weight:500}
   button.small{padding:8px 13px;font-size:13px}
+  a.dlbtn{display:inline-block;text-decoration:none;padding:8px 13px;font-size:13px;
+    font-weight:600;border-radius:10px;background:var(--accent);color:#fff;white-space:nowrap}
   button:disabled{opacity:.5}
   .hint{color:var(--muted);font-size:12.5px;margin-top:10px}
   .ptitle{font-weight:600;margin:12px 0 10px;word-break:break-all;font-size:14px}
@@ -75,7 +77,8 @@
 
   <footer>
     解析在手机上原地完成,不经任何自有服务器<br>
-    iPhone 下载:点"直连下载"→ 长按视频 → 存储到照片/文件
+    iPhone保存到相册:长按「⬇下载」→ 下载链接文件 → 打开文件App长按该视频 → 共享 → 存储视频<br>
+    点一下「⬇下载」可先播放预览;安卓直接点播放器里的下载图标
   </footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -225,9 +228,12 @@ function render(title, cs, isDy){
     const u2 = document.createElement('div'); u2.className = 'u'; u2.textContent = c.url;
     div.appendChild(b); div.appendChild(u2);
     if(c.kind === 'mp4'){
-      const dl = document.createElement('button'); dl.className = 'small';
-      dl.textContent = '直连下载';
-      dl.onclick = () => window.open(c.url, '_blank');
+      const dl = document.createElement('a');
+      dl.className = 'dlbtn';
+      dl.href = c.url;
+      dl.setAttribute('download', 'videograb.mp4');
+      dl.textContent = '⬇ 下载';
+      dl.onclick = () => toast('要保存到相册:返回后长按「下载」按钮 → 下载链接文件');
       div.appendChild(dl);
     }
     const cp = document.createElement('button'); cp.className = 'small sec';
