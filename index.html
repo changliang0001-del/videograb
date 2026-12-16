@@ -79,9 +79,9 @@
   </div>
 
   <footer>
-    iPhone 存相册:按住视频画面1秒 →「存储到照片」;或点蓝色按钮→Safari里点底部分享↑→存储到照片<br>
+    iPhone:点「保存到相册」等进度走完 → 面板点「存储到照片」 | 兜底:长按视频画面<br>
     安卓/电脑:点「⬇ 下载」直接保存<br>
-    <span id="ver">v7</span> · 解析在手机原地完成,不经任何服务器
+    <span id="ver">v8</span> · 解析在手机原地完成,不经任何服务器
   </footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -105,6 +105,51 @@ const RELAYS = [
   u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
   u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
 ];
+
+const humanB = n => n >= 1048576 ? (n/1048576).toFixed(1) + 'MB'
+  : n >= 1024 ? (n/1024).toFixed(0) + 'KB' : n + 'B';
+
+// iOS 一键保存:拉完整视频 → 系统分享面板 → 存储到照片
+async function saveToPhotos(c, btn){
+  if(btn._busy) return; btn._busy = true;
+  const old = btn.textContent;
+  try{
+    btn.textContent = '连接中…';
+    const r = await fetchTimeout(c.url, 600000);
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const total = +r.headers.get('Content-Length') || 0;
+    let blob;
+    if(r.body && total){
+      const reader = r.body.getReader(); const chunks = []; let got = 0;
+      btn.textContent = '0%';
+      for(;;){
+        const {done, value} = await reader.read();
+        if(done) break;
+        chunks.push(value); got += value.length;
+        btn.textContent = Math.round(got*100/total) + '% · ' + humanB(got);
+      }
+      blob = new Blob(chunks);
+    } else {
+      blob = await r.blob();
+    }
+    btn.textContent = '调起保存…';
+    const f = new File([blob], 'videograb.mp4', {type: blob.type || 'video/mp4'});
+    if(navigator.canShare && navigator.canShare({files: [f]})){
+      await navigator.share({files: [f], title: 'videograb'});
+      toast('面板里点「存储到照片」就进相册');
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'videograb.mp4';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('已存到「文件」App');
+    }
+  } catch(e){
+    if((e+'').includes('abort')) toast('拉取超时,点重试');
+    else toast('拉取失败: ' + (e.message || e) + ' → 用Safari打开');
+  } finally {
+    btn._busy = false; btn.textContent = old;
+  }
+}
 
 async function fetchTimeout(url, ms){
   const c = new AbortController();
@@ -234,7 +279,7 @@ function render(title, cs, isDy){
       vd.src = c.url;
       div.appendChild(vd);
       const tip = document.createElement('div'); tip.className = 'vtip';
-      tip.textContent = IS_IOS ? '🍎 保相册:在视频画面上按住1秒(别按按钮) → 弹出菜单点「存储到照片」'
+      tip.textContent = IS_IOS ? '🍎 点「保存到相册」→ 等进度走完 → 面板里点「存储到照片」'
                                : '点画面可预览,保存用下面的按钮';
       div.appendChild(tip);
     }
@@ -245,15 +290,14 @@ function render(title, cs, isDy){
     div.appendChild(b); div.appendChild(u2);
     if(c.kind === 'mp4'){
       if(IS_IOS){
+        const sv = document.createElement('button');
+        sv.textContent = '保存到相册';
+        sv.onclick = () => saveToPhotos(c, sv);
+        div.appendChild(sv);
         const sf = document.createElement('a');
-        sf.className = 'dlbtn'; sf.href = c.url; sf.target = '_blank';
-        sf.textContent = 'Safari里存到相册';
+        sf.className = 'dlbtn alt'; sf.href = c.url; sf.target = '_blank';
+        sf.textContent = 'Safari打开';
         div.appendChild(sf);
-        const dl = document.createElement('a');
-        dl.className = 'dlbtn alt'; dl.href = c.url;
-        dl.setAttribute('download', 'videograb.mp4');
-        dl.textContent = '⬇ 下到文件App';
-        div.appendChild(dl);
       } else {
         const dl = document.createElement('a');
         dl.className = 'dlbtn'; dl.href = c.url;
